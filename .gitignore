@@ -2,6 +2,7 @@
 .vscode/
 *.kdev4
 .kdev4/
+.idea/
 
 # build files
 CMakeFiles/
@@ -11,6 +12,9 @@ Makefile
 .cmake/
 compile_commands.json
 build/
+build_windows/
+cmake-build-debug/
+cmake-build-release/
 
 # cache files
 .cache/

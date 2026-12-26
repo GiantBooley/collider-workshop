@@ -7,9 +7,7 @@
 #include <memory>
 #include <vector>
 
-#include <glad/glad.h>
-#define GLFW_INCLUDE_NONE
-#include <GLFW/glfw3.h>
+#include <glad/gl.h>
 
 #include "stb/stb_image.h"
 #include "stb/stb_image_write.h"

@@ -3,289 +3,325 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using System.Linq;
+using System.Diagnostics;
 
 public class ColliderWorkshop : MonoBehaviour {
+	public static string executablePath = Path.Combine(Application.dataPath, "ColliderWorkshop", "ColliderWorkshop");
+	/*
 
-    /*
-
-serial v3 specification
+serial v4 specification
 {
-    "projectAssetsPath": "x/Assets",
-    "sprites": [
-        {
-            "objectPath": "Terrain/rock",
-            "texturePath": "Sprites/rock.png",
-            "rectMinX": 0,
-            "rectMinY": 0,
-            "rectMaxX": 1024,
-            "rectMaxY": 1024,
-            "posX": 0,
-            "posY": 0,
-            "posZ": 0,
-            "rotX": 0,
-            "rotY": 0,
-            "rotZ": 0,
-            "scaX": 1,
-            "scaY": 1,
-            "scaZ": 1,
-            "pixelsPerUnit": 100.0,
-            "sortingOrder": 0,
-            "colliders": [
-                {
-                    "xPositions": [],
-                    "yPositions": [],
-                    "physicsMaterialAssetPath": "GOIWBF Level Tools/...",
-                    "soundMaterial": 4,
-                    "isCustomHitSound": false,
-                    "customHitSoundName": "Pumpkin",
-                    "r": 126,
-                    "g": 126,
-                    "b": 126
-                }
-                ...
-            ]
-        }
-        ...
-    ],
-    "customHitSounds": [
-        {
-            "name": "Pumpkin"
-        }
-        ...
-    ],
-    "physicsMaterials": [
-        "assetPath": "GOIWBF Level Tools/...",
-        "friction": 10.0,
-        "bounciness": 0.0
-    ]
+	"projectAssetsPath": "x/Assets",
+	"sprites": [
+		{
+			"objectPaths": ["Terrain/rock", "Terrain/rock (1)"],
+			"texturePath": "Sprites/rock.png",
+			"rectMinX": 0,
+			"rectMinY": 0,
+			"rectMaxX": 1024,
+			"rectMaxY": 1024,
+			"pixelsPerUnit": 100.0,
+			"colliders": [
+				{
+					"xPositions": [],
+					"yPositions": [],
+					"physicsMaterialAssetPath": "GOIWBF Level Tools/...",
+					"soundMaterial": 4,
+					"isCustomHitSound": false,
+					"customHitSoundName": "Pumpkin",
+					"isSolid": false,
+					"r": 126,
+					"g": 126,
+					"b": 126
+				}
+				...
+			]
+		}
+		...
+	],
+	"customHitSounds": [
+		{
+			"name": "Pumpkin",
+			"hardHits": [],
+			"hits": [],
+			"scrapes": []
+		}
+		...
+	],
+	"physicsMaterials": [
+		"assetPath": "GOIWBF Level Tools/...",
+		"friction": 10.0,
+		"bounciness": 0.0
+	]
 }
 
-    */
+	*/
 
-    [System.Serializable]
-    private class CWCollider {
-        public List<float> xPositions;
-        public List<float> yPositions;
-        public string physicsMaterialAssetPath;
-        public int soundMaterial;
-        public bool isCustomHitSound;
-        public string customHitSoundName;
-        public int r;
-        public int g;
-        public int b;
-    }
-    [System.Serializable]
-    private class CWSprite {
-        public string objectPath;
-        public string texturePath;
-        public float rectMinX;
-        public float rectMinY;
-        public float rectMaxX;
-        public float rectMaxY;
-        public float posX;
-        public float posY;
-        public float posZ;
-        public float rotX;
-        public float rotY;
-        public float rotZ;
-        public float scaX;
-        public float scaY;
-        public float scaZ;
-        public float pixelsPerUnit;
-        public int sortingOrder;
-        public List<CWCollider> colliders;
-    }
-    [System.Serializable]
-    private class CWCustomHitSound {
-        public string name;
-        // add sound files
-    }
-    [System.Serializable]
-    private class CWPhysicsMaterial {
-        public string assetPath;
-        public float friction;
-        public float bounciness;
-    }
-    [System.Serializable]
-    private class CWSerial {
-        public string projectAssetsPath;
-        public List<CWSprite> sprites;
-        public List<CWCustomHitSound> customHitSounds;
-        public List<CWPhysicsMaterial> physicsMaterials;
-    }
-    private static string GetGameObjectPath(GameObject obj) {
-        string path = "/" + obj.name;
-        while (obj.transform.parent != null) {
-            obj = obj.transform.parent.gameObject;
-            path = "/" + obj.name + path;
-        }
-        return path;
-    }
-    private static string RemoveAssetsFromPath(string path) {
-        if (path.StartsWith("Assets/") || path.StartsWith("Assets\\")) {
-            return path.Substring(7);
-        }
-        return path;
-    }
-    [MenuItem("Tools/Export collider workshop")]
-    private static void serialize() {
-        string projectAssetsPath = Application.dataPath;
+	[System.Serializable]
+	private class CWCollider {
+		public List<float> xPositions;
+		public List<float> yPositions;
+		public string physicsMaterialAssetPath;
+		public int soundMaterial;
+		public bool isCustomHitSound;
+		public string customHitSoundName;
+		public bool isSolid;
+		public int r;
+		public int g;
+		public int b;
+	}
+	[System.Serializable]
+	private class CWSprite {
+		public List<string> objectPaths;
+		public string texturePath;
+		public float rectMinX;
+		public float rectMinY;
+		public float rectMaxX;
+		public float rectMaxY;
+		public float pixelsPerUnit;
+		public List<CWCollider> colliders;
+	}
+	[System.Serializable]
+	private class CWCustomHitSound {
+		public string name;
+		public List<string> hardHits;
+		public List<string> hits;
+		public List<string> scrapes;
+	}
+	[System.Serializable]
+	private class CWPhysicsMaterial {
+		public string assetPath;
+		public float friction;
+		public float bounciness;
+	}
+	[System.Serializable]
+	private class CWSerial {
+		public string projectAssetsPath;
+		public List<CWSprite> sprites;
+		public List<CWCustomHitSound> customHitSounds;
+		public List<CWPhysicsMaterial> physicsMaterials;
+	}
+	private static string GetGameObjectPath(GameObject obj) {
+		string path = "/" + obj.name;
+		while (obj.transform.parent != null) {
+			obj = obj.transform.parent.gameObject;
+			path = "/" + obj.name + path;
+		}
+		return path;
+	}
+	private static string RemoveAssetsFromPath(string path) {
+		if (path.StartsWith("Assets/") || path.StartsWith("Assets\\")) {
+			return path.Substring(7);
+		}
+		return path;
+	}
+	[MenuItem("Tools/Collider Workshop/Open with selected sprites")]
+	private static void Serialize() {
+		string projectAssetsPath = Application.dataPath;
 
-        // get custom hit sounds
-        CustomHitSoundProvider soundProvider = Object.FindObjectOfType<CustomHitSoundProvider>();
-        List<CWCustomHitSound> customHitSounds = new List<CWCustomHitSound>();
-        if (soundProvider != null) {
-            foreach (CustomHitSound sound in soundProvider.hitSounds) {
-                customHitSounds.Add(new CWCustomHitSound{
-                    name = sound.name
-                });
-            }
-        }
+		// get custom hit sounds
+		CustomHitSoundProvider soundProvider = Object.FindObjectOfType<CustomHitSoundProvider>();
+		List<CWCustomHitSound> customHitSounds = new List<CWCustomHitSound>();
+		if (soundProvider != null) {
+			foreach (CustomHitSound sound in soundProvider.hitSounds) {
+				List<string> hardHitPaths = new List<string>();
+				List<string> hitPaths = new List<string>();
+				List<string> scrapePaths = new List<string>();
+				foreach (AudioClip clip in sound.hardHits) {
+					hardHitPaths.Add(RemoveAssetsFromPath(AssetDatabase.GetAssetPath(clip)));
+				}
+				foreach (AudioClip clip in sound.hits) {
+					hitPaths.Add(RemoveAssetsFromPath(AssetDatabase.GetAssetPath(clip)));
+				}
+				foreach (AudioClip clip in sound.scrapes) {
+					scrapePaths.Add(RemoveAssetsFromPath(AssetDatabase.GetAssetPath(clip)));
+				}
+				customHitSounds.Add(new CWCustomHitSound{
+					name = sound.name,
+					hardHits = hardHitPaths,
+					hits = hitPaths,
+					scrapes = scrapePaths
+				});
+			}
+		}
 
-        // get frictions
-        PhysicsMaterial2D[] materials = AssetDatabase.FindAssets("t:PhysicsMaterial2D")
-            .Select(guid => AssetDatabase.LoadAssetAtPath<PhysicsMaterial2D>(AssetDatabase.GUIDToAssetPath(guid)))
-            .ToArray();
-        List<CWPhysicsMaterial> physicsMaterials = new List<CWPhysicsMaterial>();
-        foreach (PhysicsMaterial2D material in materials) {
-            physicsMaterials.Add(new CWPhysicsMaterial{
-                assetPath = RemoveAssetsFromPath(AssetDatabase.GetAssetPath(material)),
-                friction = material.friction,
-                bounciness = material.bounciness
-            });
-        }
+		// get frictions
+		PhysicsMaterial2D[] materials = AssetDatabase.FindAssets("t:PhysicsMaterial2D")
+			.Select(guid => AssetDatabase.LoadAssetAtPath<PhysicsMaterial2D>(AssetDatabase.GUIDToAssetPath(guid)))
+			.ToArray();
+		List<CWPhysicsMaterial> physicsMaterials = new List<CWPhysicsMaterial>();
+		foreach (PhysicsMaterial2D material in materials) {
+			physicsMaterials.Add(new CWPhysicsMaterial{
+				assetPath = RemoveAssetsFromPath(AssetDatabase.GetAssetPath(material)),
+				friction = material.friction,
+				bounciness = material.bounciness
+			});
+		}
 
 
-        // add sprites
-        SpriteRenderer[] spriteRenderers = Selection.gameObjects.Length > 0 ? Selection.gameObjects.SelectMany(go => go.GetComponentsInChildren<SpriteRenderer>()).ToArray() : Object.FindObjectsOfType<SpriteRenderer>();
-        
-        List<CWSprite> sprites = new List<CWSprite>();
-        foreach (SpriteRenderer spriteRenderer in spriteRenderers) {
-            // discard if not in terrain layer
-            if (spriteRenderer.gameObject.layer != 10) continue;
+		// add sprites
+		SpriteRenderer[] spriteRenderers = Selection.gameObjects.Length > 0 ? Selection.gameObjects.SelectMany(go => go.GetComponentsInChildren<SpriteRenderer>()).ToArray() : Object.FindObjectsOfType<SpriteRenderer>();
 
-            string texturePath = RemoveAssetsFromPath(AssetDatabase.GetAssetPath(spriteRenderer.sprite.texture));
-            float minY = spriteRenderer.sprite.rect.yMin;
-            float maxY = spriteRenderer.sprite.rect.yMax;
-            float originalMinY = minY;
-            minY = spriteRenderer.sprite.texture.height - maxY;
-            maxY = spriteRenderer.sprite.texture.height - originalMinY;
-            CWSprite sprite = new CWSprite{
-                objectPath = GetGameObjectPath(spriteRenderer.gameObject),
-                texturePath = texturePath,
-                rectMinX = spriteRenderer.sprite.rect.xMin,
-                rectMinY = minY,
-                rectMaxX = spriteRenderer.sprite.rect.xMax,
-                rectMaxY = maxY,
-                posX = spriteRenderer.gameObject.transform.position.x,
-                posY = spriteRenderer.gameObject.transform.position.y,
-                posZ = spriteRenderer.gameObject.transform.position.z,
-                rotX = spriteRenderer.gameObject.transform.eulerAngles.x,
-                rotY = spriteRenderer.gameObject.transform.eulerAngles.y,
-                rotZ = spriteRenderer.gameObject.transform.eulerAngles.z,
-                scaX = spriteRenderer.gameObject.transform.lossyScale.x,
-                scaY = spriteRenderer.gameObject.transform.lossyScale.y,
-                scaZ = spriteRenderer.gameObject.transform.lossyScale.z,
-                pixelsPerUnit = spriteRenderer.sprite.pixelsPerUnit,
-                sortingOrder = spriteRenderer.sortingOrder
-            };
-            sprites.Add(sprite);
-        }
-        CWSerial serialObject = new CWSerial{
-            projectAssetsPath = projectAssetsPath,
-            sprites = sprites,
-            customHitSounds = customHitSounds,
-            physicsMaterials = physicsMaterials
-        };
+		Dictionary<Sprite, List<string>> spritesToObjectPaths = new Dictionary<Sprite, List<string>>();
+		foreach (SpriteRenderer sr in spriteRenderers) {
+			if (sr.sprite == null) {
+				continue;
+			}
+			string objectPath = GetGameObjectPath(sr.gameObject);
 
-        string serial = JsonUtility.ToJson(serialObject);
+			if (spritesToObjectPaths.ContainsKey(sr.sprite)) {
+				spritesToObjectPaths[sr.sprite].Add(objectPath);
+			} else {
+				List<string> value = new List<string>();
+				value.Add(objectPath);
+				spritesToObjectPaths.Add(sr.sprite, value);
+			}
+		}
 
-        // write file
-        StreamWriter writer = new StreamWriter("Assets/colliderworkshop.json", false);
-        writer.WriteLine(serial);
-        writer.Close();
-        AssetDatabase.Refresh();
-        Debug.Log($"Saved collider workshop file: {sprites.Count} sprites");
-    }
+		List<CWSprite> sprites = new List<CWSprite>();
+		foreach (KeyValuePair<Sprite, List<string>> entry in spritesToObjectPaths) {
+			// flip y axis by texture height
+			float minY = entry.Key.rect.yMin;
+			float maxY = entry.Key.rect.yMax;
+			float originalMinY = minY;
+			minY = entry.Key.texture.height - maxY;
+			maxY = entry.Key.texture.height - originalMinY;
 
-    private static void RemoveCollidersFromGameObject(GameObject g) {
-        Collider2D[] colliders = g.GetComponents<Collider2D>();
-        foreach (Collider2D collider in colliders) {
-            DestroyImmediate(collider);
-        }
-        GroundCol[] groundCols = g.GetComponents<GroundCol>();
-        foreach (GroundCol groundCol in groundCols) {
-            DestroyImmediate(groundCol);
-        }
-        CustomGroundCol[] customGroundCols = g.GetComponents<CustomGroundCol>();
-        foreach (CustomGroundCol customGroundCol in customGroundCols) {
-            DestroyImmediate(customGroundCol);
-        }
-    }
+			sprites.Add(new CWSprite{
+				objectPaths = entry.Value,
+				texturePath = RemoveAssetsFromPath(AssetDatabase.GetAssetPath(entry.Key.texture)),
+				rectMinX = entry.Key.rect.xMin,
+				rectMinY = minY,
+				rectMaxX = entry.Key.rect.xMax,
+				rectMaxY = maxY,
+				pixelsPerUnit = entry.Key.pixelsPerUnit
+			});
+		}
+		CWSerial serialObject = new CWSerial{
+			projectAssetsPath = projectAssetsPath,
+			sprites = sprites,
+			customHitSounds = customHitSounds,
+			physicsMaterials = physicsMaterials
+		};
 
-    [MenuItem("Tools/Import collider workshop")]
-    private static void deserialize() {
-        try {
-            using StreamReader reader = new StreamReader("Assets/colliderworkshop_unity.json");
-            string text = reader.ReadToEnd();
+		string serial = JsonUtility.ToJson(serialObject);
 
-            CWSerial serialObject = JsonUtility.FromJson<CWSerial>(text);
+		// start process
+		ProcessStartInfo startInfo = new ProcessStartInfo(executablePath);
+		startInfo.RedirectStandardInput = true;
+		startInfo.RedirectStandardOutput = true;
+		startInfo.RedirectStandardError = true;
+		startInfo.UseShellExecute = false;
+		startInfo.CreateNoWindow = true;
+		// fix for wayland
+		if (startInfo.EnvironmentVariables.ContainsKey("XDG_SESSION_TYPE") && startInfo.EnvironmentVariables["XDG_SESSION_TYPE"] == "wayland") {
+			startInfo.EnvironmentVariables["GDK_BACKEND"] = "wayland";
+		}
+		try {
+			using (Process process = Process.Start(startInfo)) {
+				process.StandardInput.Write(serial);
+				process.StandardInput.Close();
 
-            foreach (CWSprite sprite in serialObject.sprites) {
-                // Step 1: delete colliders already on sprite ================
-                GameObject g = GameObject.Find(sprite.objectPath);
+				string output = process.StandardOutput.ReadToEnd();
+				string error = process.StandardError.ReadToEnd();
 
-                RemoveCollidersFromGameObject(g);
+				process.WaitForExit();
+				if (!string.IsNullOrEmpty(output)) UnityEngine.Debug.Log(output);
+				if (!string.IsNullOrEmpty(error)) UnityEngine.Debug.LogError(error);
+			}
+		} catch (System.Exception ex) {
+			UnityEngine.Debug.LogError("Error when running collider workshop: " + ex.Message);
+		}
 
-                int childCount = g.transform.childCount;
-                for (int j = childCount - 1; j >= 0; j--) {
-                    Transform child = g.transform.GetChild(j);
-                    RemoveCollidersFromGameObject(child.gameObject);
+		// write file
+		/*StreamWriter writer = new StreamWriter("Assets/ColliderWorkshop/colliderworkshop.json", false);
+		writer.WriteLine(serial);
+		writer.Close();
+		AssetDatabase.Refresh();
+		UnityEngine.Debug.Log($"Saved collider workshop file: {sprites.Count} sprites");*/
+	}
 
-                    if (child.GetComponents<Component>().Length <= 1) {
-                        DestroyImmediate(child.gameObject);
-                    }
-                }
+	private static void RemoveCollidersFromGameObject(GameObject g) {
+		Collider2D[] colliders = g.GetComponents<Collider2D>();
+		foreach (Collider2D collider in colliders) {
+			DestroyImmediate(collider);
+		}
+		GroundCol[] groundCols = g.GetComponents<GroundCol>();
+		foreach (GroundCol groundCol in groundCols) {
+			DestroyImmediate(groundCol);
+		}
+		CustomGroundCol[] customGroundCols = g.GetComponents<CustomGroundCol>();
+		foreach (CustomGroundCol customGroundCol in customGroundCols) {
+			DestroyImmediate(customGroundCol);
+		}
+	}
 
-                // Step 2: add colliders =====================================
-                int i = 1;
-                foreach (CWCollider collider in sprite.colliders) {
-                    // create collider object
-                    GameObject go = new GameObject("Collider" + i);
-                    go.transform.SetParent(g.transform, false);
-                    go.layer = 10; // set to Terrain layer
-                    i++;
+	[MenuItem("Tools/Collider Workshop/Update scene")]
+	private static void Deserialize() {
+		try {
+			using (StreamReader reader = new StreamReader("Assets/ColliderWorkshop/colliderworkshop_unity.json")) {
+				string text = reader.ReadToEnd();
 
-                    // add PolygonCollider2D and set path
-                    PolygonCollider2D colliderComp = go.AddComponent<PolygonCollider2D>();
-                    List<Vector2> points = new List<Vector2>();
-                    for (int j = 0; j < collider.xPositions.Count; j++) {
-                        points.Add(new Vector2(collider.xPositions[j], collider.yPositions[j]));
-                    }
-                    colliderComp.SetPath(0, points);
+				CWSerial serialObject = JsonUtility.FromJson<CWSerial>(text);
 
-                    // set physics material 2d
-                    PhysicsMaterial2D mat = AssetDatabase.LoadAssetAtPath<PhysicsMaterial2D>("Assets/" + collider.physicsMaterialAssetPath);
-                    colliderComp.sharedMaterial = mat;
+				foreach (CWSprite sprite in serialObject.sprites) {
+					foreach (string objectPath in sprite.objectPaths) {
+						// Step 1: delete colliders already on sprite ================
+						GameObject g = GameObject.Find(objectPath);
 
-                    // add GroundCol or CustomGroundCol
-                    if (collider.isCustomHitSound) {
-                        CustomGroundCol customGroundCol = go.AddComponent<CustomGroundCol>();
-                        customGroundCol.groundCol = new Color((float)collider.r / 255f, (float)collider.g / 255f, (float)collider.b / 255f);
-                        customGroundCol.material = collider.customHitSoundName;
-                        customGroundCol.isSolid = false; // todo: add setting
-                    } else {
-                        GroundCol groundCol = go.AddComponent<GroundCol>();
-                        groundCol.groundCol = new Color((float)collider.r / 255f, (float)collider.g / 255f, (float)collider.b / 255f);
-                        groundCol.material = (GroundCol.SoundMaterial)collider.soundMaterial;
-                    }
-                }
-            }
+						RemoveCollidersFromGameObject(g);
 
-        } catch (IOException e) {
-            Debug.LogError("The json file could not be read:");
-            Debug.LogError(e.Message);
-        }
-    }
+						int childCount = g.transform.childCount;
+						for (int j = childCount - 1; j >= 0; j--) {
+							Transform child = g.transform.GetChild(j);
+							RemoveCollidersFromGameObject(child.gameObject);
+
+							if (child.GetComponents<Component>().Length <= 1) {
+								DestroyImmediate(child.gameObject);
+							}
+						}
+
+						// Step 2: add colliders =====================================
+						int i = 1;
+						foreach (CWCollider collider in sprite.colliders) {
+							// create collider object
+							GameObject go = new GameObject("Collider" + i);
+							go.transform.SetParent(g.transform, false);
+							go.layer = 10; // set to Terrain layer
+							i++;
+
+							// add PolygonCollider2D and set path
+							PolygonCollider2D colliderComp = go.AddComponent<PolygonCollider2D>();
+							List<Vector2> points = new List<Vector2>();
+							for (int j = 0; j < collider.xPositions.Count; j++) {
+								points.Add(new Vector2(collider.xPositions[j], collider.yPositions[j]));
+							}
+							colliderComp.SetPath(0, points);
+
+							// set physics material 2d
+							PhysicsMaterial2D mat = AssetDatabase.LoadAssetAtPath<PhysicsMaterial2D>("Assets/" + collider.physicsMaterialAssetPath);
+							colliderComp.sharedMaterial = mat;
+
+							// add GroundCol or CustomGroundCol
+							if (collider.isCustomHitSound) {
+								CustomGroundCol customGroundCol = go.AddComponent<CustomGroundCol>();
+								customGroundCol.groundCol = new Color((float)collider.r / 255f, (float)collider.g / 255f, (float)collider.b / 255f);
+								customGroundCol.material = collider.customHitSoundName;
+								customGroundCol.isSolid = collider.isSolid;
+							} else {
+								GroundCol groundCol = go.AddComponent<GroundCol>();
+								groundCol.groundCol = new Color((float)collider.r / 255f, (float)collider.g / 255f, (float)collider.b / 255f);
+								groundCol.material = (GroundCol.SoundMaterial)collider.soundMaterial;
+							}
+						}
+					}
+				}
+				EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+			}
+		} catch (IOException) {
+			UnityEngine.Debug.LogError("Failed to read collider workshop JSON file");
+		}
+	}
 }

@@ -20,22 +20,24 @@ PhysicsMaterial2D::PhysicsMaterial2D(float friction_, float bounciness_, std::st
 	if (dotPos != std::string::npos) {
 		substringEnd = dotPos;
 	}
-	displayName = "(F:" + floatToString(friction) + " B:" + floatToString(bounciness) + ") " + assetPath_.substr(substringStart, substringEnd - substringStart);
+	name = assetPath_.substr(substringStart, substringEnd - substringStart);
 }
 
 Collider::Collider(
-	std::vector<Vec2f> points_,
+	std::vector<Eigen::Vector2f> points_,
 	std::string physicsMaterialAssetPath_,
 	SoundMaterial soundMaterial_,
 	bool isCustomHitSound_,
 	std::string customHitSoundName_,
+	bool isSolid_,
 	uint8_t r_,
 	uint8_t g_,
 	uint8_t b_
-) : points(points_), physicsMaterialAssetPath(physicsMaterialAssetPath_), soundMaterial(soundMaterial_), isCustomHitSound(isCustomHitSound_), customHitSoundName(customHitSoundName_), r(r_), g(g_), b(b_) {}
+) : points(std::move(points_)), physicsMaterialAssetPath(std::move(physicsMaterialAssetPath_)), soundMaterial(soundMaterial_),
+isCustomHitSound(isCustomHitSound_), customHitSoundName(std::move(customHitSoundName_)), isSolid(isSolid_), r(r_), g(g_), b(b_) {}
 
-std::vector<std::vector<Vec2f>> Collider::generateCollidersFromImage(const std::shared_ptr<IImageData>& image, Rect rect, float alphaThreshold) {
-	std::vector<std::vector<Vec2f>> paths;
+std::vector<std::vector<Eigen::Vector2f>> Collider::generateCollidersFromImage(const std::shared_ptr<IImageData>& image, Rect rect, float alphaThreshold) {
+	std::vector<std::vector<Eigen::Vector2f>> paths;
 
 	bool exit = false;
 	// loop over every pixel, starting from top left
@@ -45,7 +47,7 @@ std::vector<std::vector<Vec2f>> Collider::generateCollidersFromImage(const std::
 			float alpha;
 			image->getNormalizedPixelA(x, y, &alpha);
 			if (alpha > alphaThreshold) {
-				paths.push_back({});
+				paths.emplace_back();
 				exit = true;
 				x--;
 				Vec2i startPos{x, y}; // used to check if loop is completed
@@ -76,11 +78,11 @@ std::vector<std::vector<Vec2f>> Collider::generateCollidersFromImage(const std::
 						}
 					}
 
-					Vec2f point; // set point to most clockwise point of edge
+					Eigen::Vector2f point; // set point to most clockwise point of edge
 					bool pointIsCorner = false;
 					switch (side) {
 					case Side::top: { // checks: top left, middle left
-						point = Vec2f((float)x, (float)y);
+						point = Eigen::Vector2f(static_cast<float>(x), static_cast<float>(y));
 						if (!matrix[0*3+0] && !matrix[1*3+0]) { // top left empty, middle left empty
 							x--;
 							y--;
@@ -97,7 +99,7 @@ std::vector<std::vector<Vec2f>> Collider::generateCollidersFromImage(const std::
 						break;
 					}
 					case Side::right: { // checks: top right, top middle
-						point = Vec2f((float)x + 1.f, (float)y);
+						point = Eigen::Vector2f(static_cast<float>(x) + 1.f, static_cast<float>(y));
 						if (!matrix[0*3+2] && !matrix[0*3+1]) { // top right empty, top middle empty
 							x++;
 							y--;
@@ -114,7 +116,7 @@ std::vector<std::vector<Vec2f>> Collider::generateCollidersFromImage(const std::
 						break;
 					}
 					case Side::bottom: { // checks: bottom right, middle right
-						point = Vec2f((float)x + 1.f, (float)y + 1.f);
+						point = Eigen::Vector2f(static_cast<float>(x) + 1.f, static_cast<float>(y) + 1.f);
 						if (!matrix[2*3+2] && !matrix[1*3+2]) { // bottom right empty, middle right empty
 							x++;
 							y++;
@@ -131,7 +133,7 @@ std::vector<std::vector<Vec2f>> Collider::generateCollidersFromImage(const std::
 						break;
 					}
 					case Side::left: { // checks: bottom left, bottom middle
-						point = Vec2f((float)x, (float)y + 1.f);
+						point = Eigen::Vector2f(static_cast<float>(x), static_cast<float>(y) + 1.f);
 						if (!matrix[2*3+0] && !matrix[2*3+1]) { // bottom left empty, bottom middle empty
 							x--;
 							y++;
@@ -149,7 +151,7 @@ std::vector<std::vector<Vec2f>> Collider::generateCollidersFromImage(const std::
 					}
 					}
 					if (!pointIsCorner || pointIsCorner) {
-						paths.back().push_back(Vec2f(point.x - rect.minX, point.y - rect.minY));
+						paths.back().emplace_back(point.x() - rect.minX, point.y() - rect.minY);
 					}
 				}
 			}
@@ -159,44 +161,35 @@ std::vector<std::vector<Vec2f>> Collider::generateCollidersFromImage(const std::
 	}
 	return paths;
 }
-void Collider::simplifyPath(std::vector<Vec2f>& path, float douglasPeuckerEpsilon, int smoothSteps) {
-	//const float minAngle = 0.01f;
-
+std::vector<std::vector<Eigen::Vector2f>> Collider::generateSquareFromRect(Rect rect) {
+	std::vector<std::vector<Eigen::Vector2f>> paths;
+	paths.push_back({
+		Eigen::Vector2f(rect.minX, rect.minY),
+		Eigen::Vector2f(rect.minX, rect.maxY),
+		Eigen::Vector2f(rect.maxX, rect.maxY),
+		Eigen::Vector2f(rect.maxX, rect.minY)
+	});
+	return paths;
+}
+void Collider::simplifyPath(std::vector<Eigen::Vector2f>& path, float douglasPeuckerEpsilon, int smoothSteps) {
 	// change phase by 0.5
 	for (int i = 0; i < smoothSteps; i++) {
 		blurPath(path);
 	}
 	path = douglasPeucker(path, douglasPeuckerEpsilon);
-
-	// planar simplification
-	/*pointsRemoved = 0;
-	std::vector<Vec2f> newSimplifiedPath;
-	for (int i = 0; i < path.size(); i++) {
-		Vec2f previous = path[realMod(i - 1, path.size())];
-		Vec2f current = path[i];
-		Vec2f next = path[realMod(i + 1, path.size())];
-		float angle = getAbsAngleFromThreePoints(current, previous, next);
-		if (angle >= minAngle) {
-			newSimplifiedPath.push_back(current);
-		} else {
-			pointsRemoved++;
-		}
-	}
-	path = newSimplifiedPath;
-	std::cout << "points removed: " << pointsRemoved << std::endl;*/
 }
 
-void Collider::blurPath(std::vector<Vec2f>& path) {
+void Collider::blurPath(std::vector<Eigen::Vector2f>& path) {
 	int length = path.size();
-	Vec2f firstPoint{};
+	Eigen::Vector2f firstPoint{};
 	if (length > 0) firstPoint = path[0];
 	for (int i = 0; i < length; i++) {
-		Vec2f current = path[i];
-		Vec2f next = (i == length - 1) ? firstPoint : path[i + 1];
-		path[i] = Vec2f((current.x + next.x) * 0.5f, (current.y + next.y) * 0.5f);
+		Eigen::Vector2f current = path[i];
+		Eigen::Vector2f next = (i == length - 1) ? firstPoint : path[i + 1];
+		path[i] = Eigen::Vector2f((current.x() + next.x()) * 0.5f, (current.y() + next.y()) * 0.5f);
 	}
 }
-std::vector<Vec2f> Collider::douglasPeucker(const std::vector<Vec2f>& path, float epsilon) {
+std::vector<Eigen::Vector2f> Collider::douglasPeucker(const std::vector<Eigen::Vector2f>& path, float epsilon) {
 	float dmax = 0.f;
 	int index = -1;
 	int end = path.size() - 1;
@@ -208,11 +201,11 @@ std::vector<Vec2f> Collider::douglasPeucker(const std::vector<Vec2f>& path, floa
 		}
 	}
 
-	std::vector<Vec2f> resultPath;
+	std::vector<Eigen::Vector2f> resultPath;
 
 	if (dmax > epsilon) {
-		std::vector<Vec2f>recResults1 = douglasPeucker({path.begin()        , path.begin() + index + 1}, epsilon); // include 0 and index
-		std::vector<Vec2f>recResults2 = douglasPeucker({path.begin() + index, path.end()              }, epsilon); // include index and end
+		std::vector<Eigen::Vector2f> recResults1 = douglasPeucker({path.begin()        , path.begin() + index + 1}, epsilon); // include 0 and index
+		std::vector<Eigen::Vector2f> recResults2 = douglasPeucker({path.begin() + index, path.end()              }, epsilon); // include index and end
 
 		resultPath.insert(resultPath.end(), recResults1.begin(), recResults1.end() - 1);
 		resultPath.insert(resultPath.end(), recResults2.begin(), recResults2.end());
